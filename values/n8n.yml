@@ -3,7 +3,7 @@ _shared_config:
   hostname: &hostname workflows.snofox.net
 
 image:
-  tag: 2.49.5
+  tag: 2.49.9
 ingress:
   enabled: true
   annotations:
