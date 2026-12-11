@@ -134,6 +134,19 @@ kube-prometheus-stack:
         - key: CriticalAddonsOnly
           operator: Exists
           effect: NoSchedule
+  grafana:
+    sidecar:
+      # TEMPORARY: fmt's k3s CA (k3s-server-ca@1591395666, 2020) has no Subject Key
+      # Identifier, so the API server cert has no Authority Key Identifier, and
+      # k8s-sidecar 2.x (Python 3.14, strict X.509) refuses it. This only drops
+      # the strict checks; the chain is still verified. REMOVE both env blocks
+      # when the fmt cluster CA is rotated to one with SKI/AKI.
+      dashboards:
+        env:
+          DISABLE_X509_STRICT_VERIFICATION: "true"
+      datasources:
+        env:
+          DISABLE_X509_STRICT_VERIFICATION: "true"
 kubewatch:
   tolerations:
     - key: CriticalAddonsOnly
