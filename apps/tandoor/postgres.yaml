@@ -8,7 +8,7 @@ metadata:
     app: recipes
     tier: database
 spec:
-  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-202612140810-system-trixie@sha256:03e8e8594880bd73b261e6caa9da385adda269b61f1ca9dd94f53e4d1b03c57e
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-202612210809-system-trixie@sha256:9bcb0686d78d4e9cd31e704c30356364d705233284e88c30f219460edf2257bf
   instances: 2
   storage:
     storageClass: "freenas-iscsi-csi"
