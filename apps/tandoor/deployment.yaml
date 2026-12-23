@@ -41,7 +41,7 @@ spec:
               secretKeyRef:
                 name: recipes-pg
                 key: password
-        image: vabene1111/recipes:2.7.11@sha256:2fce4deec03ee4d6f4018b184f40fdb4f231a4e13b9c73fcc609efadc177e0c1
+        image: vabene1111/recipes:2.7.12@sha256:03b17d8e70b94ea940df0e2d4ce39eacf25f89e8e1d15faeab44d69db6aea2d4
         imagePullPolicy: Always
         resources:
           requests:
@@ -94,7 +94,7 @@ spec:
             subPath: nginx-config
             readOnly: true
       - name: recipes
-        image: vabene1111/recipes:2.7.11@sha256:2fce4deec03ee4d6f4018b184f40fdb4f231a4e13b9c73fcc609efadc177e0c1
+        image: vabene1111/recipes:2.7.12@sha256:03b17d8e70b94ea940df0e2d4ce39eacf25f89e8e1d15faeab44d69db6aea2d4
         imagePullPolicy: IfNotPresent
         command:
           - /opt/recipes/venv/bin/gunicorn
