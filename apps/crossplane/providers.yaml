@@ -10,7 +10,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "2"
 spec:
-  package: xpkg.crossplane.io/crossplane-contrib/provider-family-aws:v2.10.0
+  package: xpkg.crossplane.io/crossplane-contrib/provider-family-aws:v2.11.0
 ---
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
@@ -19,7 +19,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "2"
 spec:
-  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-dynamodb:v2.10.0@sha256:4aad4c721c0ad948067cf6259c32b968a603cc6c69b45324fa42b205986a3cb9
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-dynamodb:v2.11.0@sha256:6866f759bf4f0b9a876c65a15c9a7c4f719b47c9fc057ec275a398aa19326721
 ---
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
@@ -28,4 +28,4 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "2"
 spec:
-  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-iam:v2.10.0@sha256:fc68c47f7967497d146c8670f4fa4755139ceca1fbd94dbf339b9c115a4936ef
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-iam:v2.11.0@sha256:e7bcb06281e57a9fe9fa04a081135a513e8167566491fd4a45c6e966ae48297a
