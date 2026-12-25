@@ -27,7 +27,8 @@ images:
     newName: docker.io/zenika/alpine-chrome
     newTag: 124@sha256:eb3378c1ed0079f94db054a5fe1aaa790a254ec0d6bbc67eda052420d86a179d
   - name: getmeili/meilisearch
-    # v1.41.0 = what karakeep 0.33.2 ships. Moved from v1.11.1 by wiping the index and reindexing (v1.11 has no in-place upgrade path).
+    # Moved from v1.11.1 to v1.41.0 by wiping the index and reindexing (v1.11 has no in-place
+    # upgrade path). Since then MEILI_UPGRADE_DB (patch below) upgrades the data on startup.
     newTag: v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
 
 patches:
@@ -42,6 +43,18 @@ patches:
         strategy:
           type: Recreate
           rollingUpdate: null
+        template:
+          spec:
+            containers:
+              - name: meilisearch
+                env:
+                  # Upgrade the on-disk database in place when Renovate bumps the
+                  # engine; without it a new version refuses to start ("database
+                  # version ... is incompatible"). No-op when versions match.
+                  # Fallback if an upgrade fails: myuri zvol snapshot, or wipe and
+                  # reindex from karakeep.
+                  - name: MEILI_UPGRADE_DB
+                    value: "true"
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment
