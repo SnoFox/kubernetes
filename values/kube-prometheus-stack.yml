@@ -1,13 +1,12 @@
 # kube-prometheus-stack, unboxed from the Robusta chart (robusta 0.57.0 bundled
 # kube-prometheus-stack 93.11.1). Settings below carry over what was live under
-# Robusta: Robusta's own chart defaults plus values/robusta.yaml.
 fullnameOverride: kps
 
 prometheus:
   prometheusSpec:
     externalUrl: https://prometheus.snow-galaxy.ts.net
     # Select every ServiceMonitor/PodMonitor/PrometheusRule in the cluster, not only
-    # ones labelled with this Helm release (Robusta required `release: robusta`).
+    # ones labelled with this Helm release
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
@@ -16,7 +15,7 @@ prometheus:
     retention: 15d
     # Slightly under the 100Gi PVC; "GB" is really GiB here.
     retentionSize: 99GB
-    # Robusta ran 2Gi; its Prometheus sat at the limit (~2000 MiB working set for
+    # Prometheus sat at the limit (~2000 MiB working set for
     # ~500k series, mostly kubelet/cAdvisor and apiserver) and was OOMKilled.
     resources:
       requests:
@@ -126,8 +125,13 @@ alertmanager:
       receiver: discord
       routes:
         # Dead man's switch: Watchdog always fires, so Healthchecks.io gets a ping
-        # about every minute. If the stack (or the cluster) dies, the pings stop
+        # every ~2 minutes. If the stack (or the cluster) dies, the pings stop
         # and Healthchecks.io alerts from outside the cluster.
+        # Why 2 minutes with 1m intervals: the group is flushed every
+        # group_interval (1m), but a repeat only goes out once strictly more than
+        # repeat_interval has passed since the last send, which is logged just
+        # after its flush, so every other flush qualifies. Set the Healthchecks.io
+        # check's Period to 2 minutes to match.
         - receiver: healthchecks
           matchers:
             - alertname = "Watchdog"
