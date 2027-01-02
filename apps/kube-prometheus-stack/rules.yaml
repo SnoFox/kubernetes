@@ -1,0 +1,46 @@
+---
+# Replacements for Robusta's event-based playbooks (CrashLoopBackOff,
+# ImagePullBackOff, PodEvicted, PodOOMKill). Robusta reported all of them as HIGH,
+# which went to Telegram as well as Discord, so they are severity critical here.
+# kube-prometheus-stack's own KubePodCrashLooping/KubeContainerWaiting only fire
+# after 15m/1h as warnings.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-rules
+spec:
+  groups:
+    - name: homelab.pods
+      rules:
+        - alert: PodCrashLoopBackOff
+          expr: max_over_time(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff", job="kube-state-metrics"}[5m]) >= 1
+          labels:
+            severity: critical
+          annotations:
+            summary: Container is in CrashLoopBackOff.
+            description: 'Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} is in CrashLoopBackOff.'
+        - alert: PodImagePullBackOff
+          expr: max_over_time(kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull", job="kube-state-metrics"}[5m]) >= 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Container image can't be pulled.
+            description: 'Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} is stuck in {{ $labels.reason }}.'
+        - alert: PodEvicted
+          expr: kube_pod_status_reason{reason="Evicted", job="kube-state-metrics"} == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: Pod was evicted.
+            description: 'Pod {{ $labels.namespace }}/{{ $labels.pod }} was evicted.'
+        - alert: ContainerOOMKilled
+          expr: |
+            (increase(kube_pod_container_status_restarts_total{job="kube-state-metrics"}[10m]) >= 1)
+            and on (namespace, pod, container)
+            (kube_pod_container_status_last_terminated_reason{reason="OOMKilled", job="kube-state-metrics"} == 1)
+          labels:
+            severity: critical
+          annotations:
+            summary: Container was OOMKilled.
+            description: 'Container {{ $labels.container }} in pod {{ $labels.namespace }}/{{ $labels.pod }} was OOMKilled in the last 10 minutes.'
