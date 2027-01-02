@@ -1,0 +1,223 @@
+# kube-prometheus-stack, unboxed from the Robusta chart (robusta 0.57.0 bundled
+# kube-prometheus-stack 93.11.1). Settings below carry over what was live under
+# Robusta: Robusta's own chart defaults plus values/robusta.yaml.
+fullnameOverride: kps
+
+prometheus:
+  prometheusSpec:
+    externalUrl: https://prometheus.snow-galaxy.ts.net
+    # Select every ServiceMonitor/PodMonitor/PrometheusRule in the cluster, not only
+    # ones labelled with this Helm release (Robusta required `release: robusta`).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    retention: 15d
+    # Slightly under the 100Gi PVC; "GB" is really GiB here.
+    retentionSize: 99GB
+    # Robusta ran 2Gi; its Prometheus sat at the limit (~2000 MiB working set for
+    # ~500k series, mostly kubelet/cAdvisor and apiserver) and was OOMKilled.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 4Gi
+      limits:
+        memory: 4Gi
+    storageSpec:
+      volumeClaimTemplate:
+        metadata:
+          name: prom
+        spec:
+          storageClassName: "freenas-iscsi-csi"
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 100Gi
+    tolerations:
+      - key: CriticalAddonsOnly
+        operator: Exists
+        effect: NoSchedule
+
+defaultRules:
+  rules:
+    # The 30-day availability recording rules time out on this Prometheus
+    # ("expanding series: context deadline exceeded") and kept PrometheusRuleFailures
+    # firing. They only feed the API server SLO dashboard; the
+    # KubeAPIErrorBudgetBurn alerts use the separate burnrate rules.
+    kubeApiserverAvailability: false
+
+# k3s embeds the scheduler, controller-manager, kube-proxy and etcd in the k3s
+# process and doesn't expose them for scraping (etcd :2381 is closed on every
+# node), so their ServiceMonitors have no targets and their *Down alerts fire forever.
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+alertmanager:
+  alertmanagerSpec:
+    externalUrl: https://alertmanager.snow-galaxy.ts.net
+    # Mounted at /etc/alertmanager/secrets/alertmanager-secrets/<field>
+    # (OnePasswordItem in apps/kube-prometheus-stack/secrets.yaml).
+    secrets:
+      - alertmanager-secrets
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 128Mi
+    storage:
+      volumeClaimTemplate:
+        metadata:
+          name: alert
+        spec:
+          storageClassName: "freenas-iscsi-csi"
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+    tolerations:
+      - key: CriticalAddonsOnly
+        operator: Exists
+        effect: NoSchedule
+  config:
+    global:
+      resolve_timeout: 5m
+    # Chart defaults (the list is replaced, not merged, so it is repeated here).
+    inhibit_rules:
+      - source_matchers:
+          - 'severity = critical'
+        target_matchers:
+          - 'severity =~ warning|info'
+        equal:
+          - 'namespace'
+          - 'alertname'
+      - source_matchers:
+          - 'severity = warning'
+        target_matchers:
+          - 'severity = info'
+        equal:
+          - 'namespace'
+          - 'alertname'
+      - source_matchers:
+          - 'alertname = InfoInhibitor'
+        target_matchers:
+          - 'severity = info'
+        equal:
+          - 'namespace'
+      - target_matchers:
+          - 'alertname = InfoInhibitor'
+    # Carried over from Robusta's sinks:
+    #   Discord  = every alert
+    #   Telegram = Robusta "HIGH" only (Prometheus severity critical, plus the
+    #              crash-loop/image-pull/evicted/OOM alerts in homelab-rules),
+    #              excluding the monitoring stack's own namespace.
+    route:
+      group_by: ['namespace', 'alertname']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      receiver: discord
+      routes:
+        # Dead man's switch: Watchdog always fires, so Healthchecks.io gets a ping
+        # about every minute. If the stack (or the cluster) dies, the pings stop
+        # and Healthchecks.io alerts from outside the cluster.
+        - receiver: healthchecks
+          matchers:
+            - alertname = "Watchdog"
+          group_by: ['alertname']
+          group_wait: 0s
+          group_interval: 1m
+          repeat_interval: 1m
+        - receiver: 'null'
+          matchers:
+            - alertname = "InfoInhibitor"
+        - receiver: telegram
+          matchers:
+            - severity = "critical"
+            - namespace != "observability"
+          continue: true
+        - receiver: discord
+    receivers:
+      - name: 'null'
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-secrets/discord_webhook
+            send_resolved: true
+      - name: telegram
+        telegram_configs:
+          - bot_token_file: /etc/alertmanager/secrets/alertmanager-secrets/telegram_bot_token
+            chat_id_file: /etc/alertmanager/secrets/alertmanager-secrets/telegram_chat_id
+            send_resolved: true
+      - name: healthchecks
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/alertmanager-secrets/healthchecks_url
+            send_resolved: false
+    templates:
+      - '/etc/alertmanager/config/*.tmpl'
+
+grafana:
+  fullnameOverride: grafana
+  # Helm test pod; Argo would run it as a plain hook resource.
+  testFramework:
+    enabled: false
+  admin:
+    # OnePasswordItem in apps/kube-prometheus-stack/secrets.yaml
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  podAnnotations:
+    operator.1password.io/auto-restart: "true"
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki.observability.svc:3100
+      access: proxy
+  sidecar:
+    # TEMPORARY: fmt's k3s CA (k3s-server-ca@1591395666, 2020) has no Subject Key
+    # Identifier, so the API server cert has no Authority Key Identifier, and
+    # k8s-sidecar 2.x (Python 3.14, strict X.509) refuses it. This only drops
+    # the strict checks; the chain is still verified. REMOVE both env blocks
+    # when the fmt cluster CA is rotated to one with SKI/AKI.
+    # Re-checked 2027-01-01 when moving off Robusta: CA still has no SKI, and
+    # this chart's sidecar is still k8s-sidecar 2.x (2.20.1), so it is still needed.
+    dashboards:
+      env:
+        DISABLE_X509_STRICT_VERIFICATION: "true"
+    datasources:
+      env:
+        DISABLE_X509_STRICT_VERIFICATION: "true"
+
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 100m
+  prometheusConfigReloader:
+    resources:
+      limits:
+        cpu: 0
+
+prometheus-node-exporter:
+  fullnameOverride: kps-node-exporter
+  resources:
+    requests:
+      cpu: 50m
+      memory: 50Mi
+    limits:
+      memory: 50Mi
+
+kube-state-metrics:
+  fullnameOverride: kps-kube-state-metrics
+  resources:
+    requests:
+      cpu: 10m
+      memory: 256Mi
+    limits:
+      memory: 256Mi

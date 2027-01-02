@@ -1,0 +1,35 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  namespace: argocd
+  name: kube-prometheus-stack
+  labels:
+    snofox.net/catagory: monitoring
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: observability
+  sources:
+    # OnePasswordItems, tailnet Ingresses and extra PrometheusRules
+    - repoURL: https://gitlab.com/SnoFox/kubernetes.git
+      path: apps/kube-prometheus-stack
+      targetRevision: HEAD
+    - repoURL: https://gitlab.com/SnoFox/kubernetes.git
+      targetRevision: HEAD
+      ref: values
+    - chart: kube-prometheus-stack
+      repoURL: https://prometheus-community.github.io/helm-charts
+      targetRevision: 97.3.1
+      helm:
+        valueFiles:
+        - $values/values/kube-prometheus-stack.yml
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # The prometheus-operator CRDs are too large for client-side apply
+      - ServerSideApply=true
+      - CreateNamespace=true

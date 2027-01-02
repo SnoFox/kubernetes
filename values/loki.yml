@@ -1,0 +1,89 @@
+# Loki in monolithic (SingleBinary) mode with filesystem storage on one iSCSI PVC.
+deploymentMode: SingleBinary
+
+loki:
+  # Single tenant; only reachable in-cluster (Alloy pushes, Grafana queries).
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2026-12-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  limits_config:
+    retention_period: 30d
+    allow_structured_metadata: true
+    volume_enabled: true
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  pattern_ingester:
+    enabled: true
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: true
+    storageClass: freenas-iscsi-csi
+    size: 50Gi
+
+# Scalable/microservice targets are unused in SingleBinary mode.
+backend:
+  replicas: 0
+read:
+  replicas: 0
+write:
+  replicas: 0
+ingester:
+  replicas: 0
+querier:
+  replicas: 0
+queryFrontend:
+  replicas: 0
+queryScheduler:
+  replicas: 0
+distributor:
+  replicas: 0
+compactor:
+  replicas: 0
+indexGateway:
+  replicas: 0
+bloomGateway:
+  replicas: 0
+bloomPlanner:
+  replicas: 0
+bloomBuilder:
+  replicas: 0
+
+# Clients talk to the loki Service directly; no nginx gateway needed.
+gateway:
+  enabled: false
+
+# memcached caches default to multi-GiB requests; not worth it at this size.
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+
+# No Loki ruler rules are used (alerting stays in Prometheus), so skip the rules
+# sidecar. It is k8s-sidecar 2.x, which would also need the fmt CA
+# DISABLE_X509_STRICT_VERIFICATION workaround (see values/kube-prometheus-stack.yml).
+sidecar:
+  rules:
+    enabled: false
+
+monitoring:
+  serviceMonitor:
+    enabled: true

@@ -3,32 +3,27 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   namespace: argocd
-  name: robusta
+  name: loki
   labels:
-    robusta-argo-config-version: 0.0.1
     snofox.net/catagory: monitoring
 spec:
   project: default
   destination:
     server: https://kubernetes.default.svc
-    namespace: robusta
+    namespace: observability
   sources:
-    - repoURL: https://gitlab.com/SnoFox/kubernetes.git
-      path: apps/robusta
-      targetRevision: HEAD
     - repoURL: https://gitlab.com/SnoFox/kubernetes.git
       targetRevision: HEAD
       ref: values
-    - chart: robusta
-      repoURL: https://robusta-charts.storage.googleapis.com
-      targetRevision: 0.57.0
+    - chart: loki
+      repoURL: https://grafana.github.io/helm-charts
+      targetRevision: 7.8.0
       helm:
         valueFiles:
-        - $values/values/robusta.yaml
+        - $values/values/loki.yml
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
-      - ServerSideApply=true
       - CreateNamespace=true
